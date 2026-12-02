@@ -35,6 +35,16 @@ export function isNew(card) {
   return !card || card.due === 0;
 }
 
+// Extra practice that doesn't touch the schedule: today's reviewed words, else the most recently reviewed ones.
+export function practiceSet(words, now, max = 20) {
+  // Words reviewed before `last` was recorded: estimate it from the schedule.
+  const lastOf = w => w.last ?? (w.card.due - w.card.interval * DAY);
+  const seen = words.filter(w => !w.removed && !isNew(w.card));
+  const today = seen.filter(w => lastOf(w) >= startOfDay(now));
+  const pick = today.length ? today : seen.sort((a, b) => lastOf(b) - lastOf(a));
+  return pick.slice(0, max);
+}
+
 // Today's queue: every seen card that is due (oldest due first), then up to `newLeft` new words (newest added first).
 export function buildQueue(words, now, newLeft) {
   const live = words.filter(w => !w.removed);

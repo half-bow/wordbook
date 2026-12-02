@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grade, buildQueue, newCard, DAY, MIN, startOfDay } from "../js/srs.js";
+import { grade, buildQueue, practiceSet, newCard, DAY, MIN, startOfDay } from "../js/srs.js";
 import { cleanExp, shortMeaning, cloze, sameWord, pickMode, choices } from "../js/quiz.js";
 import { emptyState, mergeWords, markRemoved } from "../js/store.js";
 
@@ -41,6 +41,19 @@ test("buildQueue: due cards first, new words capped, removed skipped", () => {
   ];
   assert.deepEqual(buildQueue(words, NOW, 1).map(x => x.key), ["a", "d"]);
   assert.deepEqual(buildQueue(words, NOW, 0).map(x => x.key), ["a"]);
+});
+
+test("practiceSet: today's reviewed words, else the latest reviewed", () => {
+  const seen = { ...newCard(), reps: 1, due: NOW + DAY };
+  const words = [
+    { key: "a", card: seen, last: NOW - 60 * MIN },
+    { key: "b", card: seen, last: NOW - 2 * DAY },
+    { key: "c", card: undefined },
+    { key: "d", card: seen, last: NOW - 30 * MIN, removed: true },
+  ];
+  assert.deepEqual(practiceSet(words, NOW).map(w => w.key), ["a"]);
+  assert.deepEqual(practiceSet(words, NOW + 2 * DAY).map(w => w.key), ["a", "b"]);
+  assert.deepEqual(practiceSet([{ key: "c" }], NOW), []);
 });
 
 test("cleanExp / shortMeaning strip Eudic markup", () => {

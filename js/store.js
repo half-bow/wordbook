@@ -65,6 +65,6 @@ export function markRemoved(state, syncId) {
 
 export function todayCounter(state, now) {
   const d = new Date(now).toDateString();
-  if (state.today.date !== d) state.today = { date: d, newDone: 0 };
+  if (state.today.date !== d) state.today = { date: d, newDone: 0, extraNew: 0 };
   return state.today;
 }

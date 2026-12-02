@@ -1,4 +1,4 @@
-import { grade, buildQueue, isNew, DAY } from "./srs.js";
+import { grade, buildQueue, practiceSet, isNew, DAY } from "./srs.js";
 import { cleanExp, shortMeaning, cloze, sameWord, pickMode, choices } from "./quiz.js";
 import { load, save, getToken, setToken, mergeWords, markRemoved, todayCounter } from "./store.js";
 import { listBooks, listWords, EudicError } from "./eudic.js";
@@ -38,7 +38,8 @@ document.querySelectorAll("[data-go]").forEach(b => b.addEventListener("click", 
 
 // ---------- today ----------
 function newLeft(now) {
-  return Math.max(0, state.settings.newPerDay - todayCounter(state, now).newDone);
+  const t = todayCounter(state, now);
+  return Math.max(0, state.settings.newPerDay + (t.extraNew || 0) - t.newDone);
 }
 function renderHome() {
   const now = Date.now();
@@ -49,6 +50,12 @@ function renderHome() {
   $("newN").textContent = fresh;
   $("allN").textContent = all.length;
   $("start").disabled = due + fresh === 0;
+  // Once today's review is done: practise again (schedule unchanged) or take more new words.
+  const unlearned = all.filter(w => isNew(w.card)).length;
+  $("moreRow").hidden = due + fresh > 0 || !all.length;
+  $("practice").disabled = !practiceSet(all, now).length;
+  $("learnMore").disabled = unlearned === 0;
+  $("learnMore").textContent = unlearned ? `Learn ${Math.min(10, unlearned)} more` : "No new words left";
   let hint = "";
   if (!getToken()) hint = "Start in Settings: add your Eudic authorization, then sync.";
   else if (!all.length) hint = "No words yet. Tap Sync to pull your Eudic word books.";
@@ -187,13 +194,25 @@ function say(word) {
 
 // ---------- review ----------
 let session = null;
-$("start").addEventListener("click", () => {
-  const now = Date.now();
-  const queue = buildQueue(words(), now, newLeft(now));
+function startSession(queue, practice = false) {
   if (!queue.length) return;
-  session = { queue, i: 0, total: queue.length, done: 0 };
+  session = { queue, i: 0, total: queue.length, done: 0, practice };
   show("review");
   next();
+}
+$("start").addEventListener("click", () => {
+  const now = Date.now();
+  startSession(buildQueue(words(), now, newLeft(now)));
+});
+$("practice").addEventListener("click", () => {
+  const set = practiceSet(live(), Date.now()).sort(() => Math.random() - 0.5);
+  startSession(set, true);
+});
+$("learnMore").addEventListener("click", () => {
+  const now = Date.now();
+  todayCounter(state, now).extraNew = (state.today.extraNew || 0) + 10;
+  persist();
+  startSession(buildQueue(words(), now, newLeft(now)));
 });
 
 function next() {
@@ -268,9 +287,12 @@ function nextButton(w, card, ok) {
 function rate(w, q) {
   const now = Date.now();
   const s = session;
-  if (isNew(w.card)) todayCounter(state, now).newDone++;
-  w.card = grade(w.card, q, now);
-  persist();
+  if (!s.practice) { // practice leaves the schedule alone
+    if (isNew(w.card)) todayCounter(state, now).newDone++;
+    w.card = grade(w.card, q, now);
+    w.last = now;
+    persist();
+  }
   s.i++;
   if (q === "again") s.queue.push(w); // comes back later in this session
   else s.done++;
@@ -330,7 +352,7 @@ function finish() {
   $("bar").style.width = "100%";
   const back = el("button", { className: "primary big", type: "button", textContent: "Back to today" });
   back.addEventListener("click", () => show("home"));
-  $("card").replaceChildren(el("div", { className: "done" }, el("div", { className: "num", textContent: String(s.total) }), el("p", { textContent: "words reviewed. See you tomorrow." })), back);
+  $("card").replaceChildren(el("div", { className: "done" }, el("div", { className: "num", textContent: String(s.total) }), el("p", { textContent: s.practice ? "words practised. Your schedule is unchanged." : "words reviewed." })), back);
   session = null;
 }
 

@@ -1,5 +1,5 @@
 // Keeps the app's own files for offline review. Eudic and dictionary calls always go to the network.
-const CACHE = "wordbook-v1";
+const CACHE = "wordbook-v2";
 const FILES = ["./", "index.html", "style.css", "manifest.webmanifest", "js/app.js", "js/srs.js", "js/quiz.js", "js/store.js", "js/eudic.js", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
